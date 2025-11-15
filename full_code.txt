@@ -1,0 +1,188 @@
+import sys
+from PyQt5.QtWidgets import QApplication, QMainWindow, QPushButton, QVBoxLayout, QHBoxLayout, QWidget, QFileDialog, QLabel, QScrollArea, QStackedWidget
+from PyQt5.QtGui import QPixmap, QImage
+from PyQt5.QtCore import Qt
+import cv2
+import mediapipe as mp
+
+class WelcomePage(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.layout = QVBoxLayout()
+
+        # Create a horizontal layout for the logo and text
+        self.header_layout = QHBoxLayout()
+
+        # Add the logo
+        self.logo_label = QLabel()
+        pixmap = QPixmap("C:\\kavyanv\\face_mesh\\logo.jpg").scaled(310, 250, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        self.logo_label.setPixmap(pixmap)
+        self.logo_label.setAlignment(Qt.AlignCenter)
+        self.header_layout.addWidget(self.logo_label)
+        
+        # Add stretch factor to the logo
+        self.header_layout.setStretch(1, 1)
+
+        # Add the text
+        self.text_label = QLabel("SAPTHAGIRI COLLEGE OF ENGINEERING")
+        self.text_label.setAlignment(Qt.AlignCenter)
+        self.text_label.setStyleSheet("font-size: 78px; color: #CC313D; font-weight: bold;")
+        self.text_label.setFixedHeight(250)
+        self.text_label.setFixedWidth(1660)
+        self.header_layout.addWidget(self.text_label)
+        
+        # Add stretch factor to the text
+        self.header_layout.setStretch(1, 2)
+
+        self.layout.addLayout(self.header_layout)
+
+        self.label = QLabel("\nFACE MESH DETECTION\n\nPRESENTED BY:\n\nJANAVI R N\nKAVYA N V\nKUSHAL D\nKUSUMA H R\n\n")
+        self.label.setAlignment(Qt.AlignCenter)
+        self.label.setStyleSheet("font-size: 44px; color: #CC313D; font-weight: bold;")
+        self.layout.addWidget(self.label)
+
+        self.start_button = QPushButton("START DETECTION")
+        self.start_button.clicked.connect(self.go_to_main_app)
+        self.start_button.setFixedWidth(1900)
+        self.start_button.setStyleSheet("font-size: 44px; padding: 70px; color: #CC313D; background-color: #F7C5CC; font-weight: bold;")
+        self.layout.addWidget(self.start_button, alignment=Qt.AlignCenter)
+
+        self.setLayout(self.layout)
+        self.setStyleSheet("background-color: #F7C5CC;")
+
+    def go_to_main_app(self):
+        main_page = self.parent().widget(1)
+        main_page.reset_state()
+        self.parent().setCurrentIndex(1)
+
+class FaceMeshApp(QMainWindow):
+    def __init__(self):
+        super().__init__()
+
+        self.setWindowTitle("Face Mesh Detection")
+        self.setGeometry(100, 100, 1200, 800)
+
+        self.central_widget = QStackedWidget()
+        self.setCentralWidget(self.central_widget)
+
+        self.welcome_page = WelcomePage(self.central_widget)
+        self.main_page = MainPage(self.central_widget)
+
+        self.central_widget.addWidget(self.welcome_page)
+        self.central_widget.addWidget(self.main_page)
+
+class MainPage(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+        self.layout = QVBoxLayout()
+
+        self.start_button = QPushButton("SELECT IMAGE")
+        self.start_button.clicked.connect(self.select_image)
+        self.start_button.setFixedWidth(1900)
+        self.start_button.setStyleSheet("font-size: 44px; padding: 30px; background-color: #F7C5CC; color: #CC313D; font-weight: bold;")
+        self.layout.addWidget(self.start_button, alignment=Qt.AlignCenter)
+
+        self.images_layout = QHBoxLayout()
+
+        self.original_image_label = QLabel()
+        self.original_image_label.setAlignment(Qt.AlignCenter)  # Centering the image
+        self.original_image_scroll = QScrollArea()
+        self.original_image_scroll.setWidgetResizable(True)
+        self.original_image_scroll.setWidget(self.original_image_label)
+        self.images_layout.addWidget(self.original_image_scroll)
+
+        self.processed_image_label = QLabel()
+        self.processed_image_label.setAlignment(Qt.AlignCenter)  # Centering the image
+        self.processed_image_scroll = QScrollArea()
+        self.processed_image_scroll.setWidgetResizable(True)
+        self.processed_image_scroll.setWidget(self.processed_image_label)
+        self.images_layout.addWidget(self.processed_image_scroll)
+
+        self.layout.addLayout(self.images_layout)
+
+        self.back_button = QPushButton("BACK")
+        self.back_button.clicked.connect(self.go_to_welcome_page)
+        self.back_button.setFixedWidth(1900)
+        self.back_button.setStyleSheet("font-size: 44px; padding: 30px; background-color: #F7C5CC; color: #CC313D; font-weight: bold;")
+        self.layout.addWidget(self.back_button, alignment=Qt.AlignCenter)
+
+        self.setLayout(self.layout)
+        self.setStyleSheet("background-color: #F7C5CC;")
+
+    def reset_state(self):
+        self.original_image_label.clear()
+        self.processed_image_label.clear()
+
+    def go_to_welcome_page(self):
+        self.parent().setCurrentIndex(0)
+
+    def select_image(self):
+        options = QFileDialog.Options()
+        file_name, _ = QFileDialog.getOpenFileName(self, "Select Image", "", "Image Files (*.png *.jpg *.jpeg *.bmp)", options=options)
+        if file_name:
+            self.display_original_image(file_name)
+            self.perform_face_mesh_detection(file_name)
+
+    def display_original_image(self, file_name):
+        image = cv2.imread(file_name)
+        self.display_image(image, self.original_image_label)
+
+    def perform_face_mesh_detection(self, file_name):
+        X1 = cv2.imread(file_name)
+
+        mp_drawing = mp.solutions.drawing_utils
+        mp_drawing_styles = mp.solutions.drawing_styles 
+        mp_face_mesh = mp.solutions.face_mesh
+
+        drawing_spec = mp_drawing.DrawingSpec(thickness=1, circle_radius=1)
+        with mp_face_mesh.FaceMesh(
+            static_image_mode=True,
+            max_num_faces=1,
+            refine_landmarks=True,
+            min_detection_confidence=0.5) as face_mesh:
+
+            image = X1
+            results = face_mesh.process(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+
+            annotated_image = image.copy()
+            if results.multi_face_landmarks:
+                for face_landmarks in results.multi_face_landmarks:
+                    mp_drawing.draw_landmarks(
+                        image=annotated_image,
+                        landmark_list=face_landmarks,
+                        connections=mp_face_mesh.FACEMESH_TESSELATION,
+                        landmark_drawing_spec=None,
+                        connection_drawing_spec=mp_drawing_styles
+                        .get_default_face_mesh_tesselation_style())
+                    mp_drawing.draw_landmarks(
+                        image=annotated_image,
+                        landmark_list=face_landmarks,
+                        connections=mp_face_mesh.FACEMESH_CONTOURS,
+                        landmark_drawing_spec=None,
+                        connection_drawing_spec=mp_drawing_styles
+                        .get_default_face_mesh_contours_style())
+                    mp_drawing.draw_landmarks(
+                        image=annotated_image,
+                        landmark_list=face_landmarks,
+                        connections=mp_face_mesh.FACEMESH_IRISES,
+                        landmark_drawing_spec=None,
+                        connection_drawing_spec=mp_drawing_styles
+                        .get_default_face_mesh_iris_connections_style())
+
+            self.display_image(annotated_image, self.processed_image_label)
+
+    def display_image(self, img, label):
+        rgb_image = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        h, w, ch = rgb_image.shape
+        bytes_per_line = ch * w
+        convert_to_Qt_format = QImage(rgb_image.data, w, h, bytes_per_line, QImage.Format_RGB888)
+        p = convert_to_Qt_format.scaled(650, 650, Qt.KeepAspectRatio)
+        label.setPixmap(QPixmap.fromImage(p))
+        label.setFixedSize(700, 700)  # Set fixed size for QLabel
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = FaceMeshApp()
+    window.show()
+    sys.exit(app.exec_())
